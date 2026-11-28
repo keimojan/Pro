@@ -15,12 +15,12 @@ jobs:
           gh release download tmp-driver-728 --repo ${{ github.repository }} --pattern 'PRO-Driver-7.28.apk' --dir .
           echo "a805c68331b499e585ce7a47ba203fda  PRO-Driver-7.28.apk" | md5sum -c -
           test "$(stat -c%s PRO-Driver-7.28.apk)" = "60020921"
-        - name: Commit and push
-        run: |
-          mv PRO-Driver-7.28.apk pro-driver.apk
-          printf '{"code": 73, "name": "7.28"}\n' > driver_version.json
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git add pro-driver.apk driver_version.json
-          git commit -m "PRO Driver 7.28"
-          git push
+          - name: Commit and push
+          run: |
+            mv PRO-Driver-7.28.apk pro-driver.apk
+            printf '{"code": 73, "name": "7.28"}\n' > driver_version.json
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add pro-driver.apk driver_version.json
+            git commit -m "PRO Driver 7.28"
+            git push
