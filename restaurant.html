@@ -889,6 +889,9 @@
                         <div class="toggle-btn py-2" id="tabTodayArchive" onclick="switchListTab('archive')" style="background: transparent;">
                             مكتملة اليوم
                         </div>
+                        <div class="toggle-btn py-2" id="tabProducts" onclick="switchListTab('products')" style="background: transparent;">
+                            منتجاتي
+                        </div>
                     </div>
 
                     <div id="activeOrdersList">
@@ -921,6 +924,33 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- [PRODUCTS-RESTORE] قسم منتجاتي: اسم المادة + تصنيف + صورة مضغوطة إلى Storage -->
+                    <div id="productsPanel" class="hidden-section">
+                        <div class="p-3 mb-3" style="background: rgba(255,255,255,0.65); border-radius: 18px;">
+                            <div class="fw-black mb-2" id="prodFormTitle" style="font-size: 0.95rem;">إضافة منتج</div>
+                            <div class="row g-2">
+                                <div class="col-7"><input type="text" id="prodName" class="custom-input py-2" placeholder="اسم المادة — مثال: سكر" autocomplete="off"></div>
+                                <div class="col-5"><input type="number" id="prodPrice" class="custom-input py-2" placeholder="السعر (د.ع)" autocomplete="off"></div>
+                                <div class="col-7" id="prodSecWrap" style="display:none;">
+                                    <select id="prodSec" class="custom-input py-2"></select>
+                                </div>
+                                <div class="col-5" id="prodSecNewWrap" style="display:none;"><input type="text" id="prodSecNew" class="custom-input py-2" placeholder="أو تصنيف جديد" autocomplete="off"></div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <input type="file" id="prodPhoto" accept="image/*" class="d-none" onchange="processProductImage(this)">
+                                <label for="prodPhoto" class="btn btn-sm fw-bold" style="background: rgba(15,23,42,0.06); border-radius: 12px; cursor: pointer;">📷 صورة المنتج</label>
+                                <img id="prodPhotoPreview" style="display:none; width:44px; height:44px; object-fit:cover; border-radius:10px;" alt="">
+                                <span id="prodPhotoName" class="small text-muted fw-bold">لا توجد صورة بعد</span>
+                            </div>
+                            <div class="d-flex gap-2 mt-3">
+                                <button type="button" id="prodSaveBtn" class="btn fw-bold flex-grow-1" style="background: var(--primary-blue); color:#fff; border-radius: 14px;" onclick="saveProduct()">حفظ المنتج</button>
+                                <button type="button" id="prodCancelEdit" class="btn fw-bold" style="display:none; background: rgba(15,23,42,0.06); border-radius: 14px;" onclick="resetProductForm()">إلغاء التعديل</button>
+                            </div>
+                        </div>
+                        <input type="text" id="prodSearch" class="custom-input shadow-sm mb-2" style="border-radius: 14px; background: white;" placeholder="بحث في منتجاتي (كل التصنيفات)..." oninput="renderProducts()">
+                        <div id="productsList"></div>
+                    </div>
                 </div>
 
             </div>
@@ -931,6 +961,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
     /* 🛡️ [نقل pro-zab] لا قاعدة بيانات في اللوحة إطلاقاً: حُذفت استيرادات
        وحدات قاعدة البيانات والتخزين والدوال السحابية من SDK.
        كل بيانات اللوحة تأتي من خادم Apps Script وحده — طبقة النقل عند
@@ -1136,6 +1167,7 @@
     const Config = {
       apiKey: "AIzaSyDOC7sDfBTn6ysHf_ePrpfuqZZc0KUcaxs",
       authDomain: "kamel-1609c.firebaseapp.com",
+      storageBucket: "kamel-1609c.firebasestorage.app",
       projectId: "kamel-1609c",
       messagingSenderId: "872951899097",
       appId: "1:872951899097:web:d7e97deaebef93b96defc8"
@@ -1143,6 +1175,7 @@
 
     const app = initializeApp(Config);
     const auth = getAuth(app);
+    const storage = getStorage(app);
 
     /* ════════════════════════════════════════════════════════════
        🛡️ [نقل pro-zab] طبقة نقل GAS بدل قاعدة البيانات
@@ -2171,17 +2204,24 @@
         document.getElementById('tabLiveOrders').style.border = '1px solid transparent';
         document.getElementById('tabTodayArchive').style.background = 'transparent';
         document.getElementById('tabTodayArchive').style.border = '1px solid transparent';
-        
+        document.getElementById('tabProducts').style.background = 'transparent';
+        document.getElementById('tabProducts').style.border = '1px solid transparent';
+        document.getElementById('activeOrdersList').classList.add('hidden-section');
+        document.getElementById('todayArchiveList').classList.add('hidden-section');
+        document.getElementById('productsPanel').classList.add('hidden-section');
         if (tab === 'live') {
             document.getElementById('tabLiveOrders').style.background = 'rgba(255,255,255,0.8)';
             document.getElementById('tabLiveOrders').style.border = '1px solid rgba(0,0,0,0.05)';
             document.getElementById('activeOrdersList').classList.remove('hidden-section');
-            document.getElementById('todayArchiveList').classList.add('hidden-section');
+        } else if (tab === 'products') {
+            document.getElementById('tabProducts').style.background = 'rgba(255,255,255,0.8)';
+            document.getElementById('tabProducts').style.border = '1px solid rgba(0,0,0,0.05)';
+            document.getElementById('productsPanel').classList.remove('hidden-section');
+            openProductsTab();
         } else {
             document.getElementById('tabTodayArchive').style.background = 'rgba(255,255,255,0.8)';
             document.getElementById('tabTodayArchive').style.border = '1px solid rgba(0,0,0,0.05)';
             document.getElementById('todayArchiveList').classList.remove('hidden-section');
-            document.getElementById('activeOrdersList').classList.add('hidden-section');
         }
     };
 
@@ -3560,6 +3600,272 @@
     }
 
     // نربط الزر بعد تحميل الصفحة
+    /* ============================================================
+       [PRODUCTS-RESTORE] تبويب «منتجاتي» (أمر كامل 2026-12-11)
+       - رفع مخصص: اسم المادة + تصنيف (sec) + سعر + صورة.
+       - الصورة تُضغط أعلى ضغط ممكن محلياً ثم تُرفع إلى Firebase
+         Storage فقط؛ الرابط وحده (imgUrl) يدخل سجل المنتج،
+         وحقل base64 القديم (img) يبقى فارغاً دائماً.
+       - الكتابة والقراءة عبر GAS بتوكن سطح RESTAURANT
+         (RES_PRODUCTS_GET / RES_PRODUCT_SAVE / RES_PRODUCT_DELETE)
+         — اللوحة لا تلمس قاعدة البيانات مباشرة ولا تحمل عنوانها.
+       - قانون الكاش: المنتجات تعيش في localStorage باسم الهاتف،
+         تُرسم فوراً منه؛ جلب واحد من GAS عند أول فتح للتبويب في
+         الجلسة، ولا استطلاع دوري إطلاقاً. الحفظ/الحذف يحدّث
+         الكاش المحلي من رد الخادم بلا إعادة جلب.
+       ============================================================ */
+    const __PROD_DEFAULT_SECS = ['مواد غذائية', 'مخضر وخضروات', 'فواكه', 'لحوم ودجاج وأسماك', 'ألبان وأجبان وبيض', 'مشروبات', 'منظفات ومواد منزلية'];
+    let __prodCache = {};        // id -> record
+    let __prodSections = {};     // name -> {open, ord}
+    let __prodLoaded = false;    // جُلب من GAS مرة في هذه الجلسة؟
+    let __prodEditingId = null;
+    let __prodPhotoBlob = null;  // الصورة المضغوطة الجاهزة للرفع
+    let __prodPhotoUrl = '';     // رابط صورة المنتج الحالي عند التعديل
+
+    function __prodPhone() { return __resCreds().phone; }
+    // الأصناف خاصة بمتجر برو وحده (أمر كامل 2026-12-11) — بقية المتاجر بلا حقل تصنيف
+    function __prodIsProStore() { return String(__prodPhone() || '').replace(/\D/g, '').endsWith('7832990570'); }
+    function __prodApplySecVisibility() {
+        const show = __prodIsProStore();
+        document.getElementById('prodSecWrap').style.display = show ? '' : 'none';
+        document.getElementById('prodSecNewWrap').style.display = show ? '' : 'none';
+        if (!show) { document.getElementById('prodSec').value = ''; document.getElementById('prodSecNew').value = ''; }
+    }
+    function __prodCacheKey() { return 'pro_res_products_v1_' + __prodPhone(); }
+    function __prodEsc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function __prodCacheSave() {
+        try { localStorage.setItem(__prodCacheKey(), JSON.stringify({ products: __prodCache, sections: __prodSections })); } catch (e) {}
+    }
+    function __prodCacheLoad() {
+        try {
+            const d = JSON.parse(localStorage.getItem(__prodCacheKey()) || '{}');
+            __prodCache = d.products || {}; __prodSections = d.sections || {};
+        } catch (e) { __prodCache = {}; __prodSections = {}; }
+    }
+    function __prodSecNames() {
+        const names = Object.keys(__prodSections);
+        __PROD_DEFAULT_SECS.forEach(n => { if (!names.includes(n)) names.push(n); });
+        return names.sort((a, b) => ((__prodSections[a] || {}).ord ?? 99) - ((__prodSections[b] || {}).ord ?? 99));
+    }
+    function __prodFillSecSelect(selected) {
+        const sel = document.getElementById('prodSec');
+        sel.innerHTML = '<option value="">— بلا تصنيف (أخرى) —</option>' +
+            __prodSecNames().map(n => '<option value="' + __prodEsc(n) + '">' + __prodEsc(n) + '</option>').join('');
+        sel.value = selected || '';
+    }
+
+    window.openProductsTab = async function () {
+        if (!__prodPhone()) {
+            document.getElementById('productsList').innerHTML = '<div class="text-center text-muted fw-bold py-4 small">سجّل الدخول أولاً لعرض منتجاتك.</div>';
+            return;
+        }
+        __prodCacheLoad();
+        __prodApplySecVisibility();
+        __prodFillSecSelect(document.getElementById('prodSec').value);
+        renderProducts();                       // رسم فوري من الكاش
+        if (__prodLoaded) return;               // جلب واحد في الجلسة فقط
+        __prodLoaded = true;
+        try {
+            const d = await __resGas('RES_PRODUCTS_GET', {});
+            if (d && d.success) {
+                __prodCache = d.products || {};
+                __prodSections = d.sections || {};
+                __prodCacheSave();
+                __prodFillSecSelect(document.getElementById('prodSec').value);
+                renderProducts();
+            }
+        } catch (e) { __prodLoaded = false; /* يبقى الكاش معروضاً، إعادة عند الفتح التالي */ }
+    };
+
+    window.renderProducts = function () {
+        const list = document.getElementById('productsList');
+        if (!list) return;
+        const q = (document.getElementById('prodSearch').value || '').trim();
+        const ids = Object.keys(__prodCache)
+            .filter(id => !q || String((__prodCache[id] || {}).name || '').includes(q))  // البحث يشمل كل التصنيفات
+            .sort((a, b) => String((__prodCache[a] || {}).name || '').localeCompare(String((__prodCache[b] || {}).name || ''), 'ar'));
+        if (!ids.length) {
+            list.innerHTML = '<div class="text-center text-muted fw-bold py-4 small" style="background: rgba(255,255,255,0.4); border-radius: 20px;">' +
+                (q ? 'لا منتجات مطابقة للبحث.' : 'لا توجد منتجات بعد — أضف أول منتج من النموذج فوق.') + '</div>';
+            return;
+        }
+        const groups = {};
+        ids.forEach(id => {
+            const sec = String((__prodCache[id] || {}).sec || '') || 'أخرى';
+            (groups[sec] = groups[sec] || []).push(id);
+        });
+        const order = __prodSecNames().concat(['أخرى']).filter((n, i, a) => groups[n] && a.indexOf(n) === i);
+        list.innerHTML = order.map(sec =>
+            '<div class="fw-black mt-3 mb-1" style="font-size:0.9rem;">' + __prodEsc(sec) + ' <span class="text-muted small">(' + groups[sec].length + ')</span></div>' +
+            groups[sec].map(id => {
+                const p = __prodCache[id] || {};
+                const thumb = p.imgUrl
+                    ? '<img src="' + __prodEsc(p.imgUrl) + '" style="width:48px;height:48px;object-fit:cover;border-radius:10px;" alt="">'
+                    : '<div style="width:48px;height:48px;border-radius:10px;background:rgba(15,23,42,0.06);display:flex;align-items:center;justify-content:center;">🖼️</div>';
+                const avOff = p.available === false;
+                return '<div class="d-flex align-items-center gap-2 p-2 mb-1" style="background:rgba(255,255,255,0.65);border-radius:14px;">' + thumb +
+                    '<div class="flex-grow-1" style="min-width:0;' + (avOff ? 'opacity:0.5;' : '') + '"><div class="fw-bold" style="font-size:0.9rem;">' + __prodEsc(p.name || '') +
+                    (avOff ? ' <span style="color:#dc2626;font-size:0.7rem;">(مغلق)</span>' : '') + '</div>' +
+                    '<div class="small text-muted fw-bold">' + Number(p.price || 0).toLocaleString('ar-IQ') + ' د.ع</div></div>' +
+                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;' + (avOff ? 'background:#fee2e2;color:#b91c1c;' : 'background:#dcfce7;color:#15803d;') + '" onclick="toggleProductAvail(\'' + id + '\')">' + (avOff ? '🔴 مغلق' : '🟢 متاح') + '</button>' +
+                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:rgba(15,23,42,0.06);" onclick="editProduct(\'' + id + '\')">تعديل</button>' +
+                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:#fee2e2;color:#b91c1c;" onclick="deleteProduct(\'' + id + '\')">حذف</button></div>';
+            }).join('')
+        ).join('');
+    };
+
+    /* ضغط أعلى ما يمكن: أطول ضلع 600px، JPEG بجودة تبدأ 0.72
+       وتنزل حتى 0.50، وهدف الحجم ≤ 35KB؛ إن بقي أكبر تُصغّر
+       الأبعاد ×0.8 وتُعاد المحاولة (4 جولات كحد أقصى).
+       النموذجي المتوقع: 15–35KB للصورة الواحدة. */
+    window.processProductImage = async function (input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const nameEl = document.getElementById('prodPhotoName');
+        try {
+            nameEl.textContent = 'جارٍ ضغط الصورة…';
+            let bmp = null;
+            if (window.createImageBitmap) { try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = null; } }
+            let w, h, draw;
+            if (bmp) { w = bmp.width; h = bmp.height; draw = bmp; }
+            else {
+                const url = URL.createObjectURL(file);
+                draw = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+                w = draw.naturalWidth; h = draw.naturalHeight;
+            }
+            if (!w || !h) throw new Error('bad image');
+            let scale = Math.min(1, 600 / Math.max(w, h));
+            let blob = null;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = cw; canvas.height = ch;
+                canvas.getContext('2d').drawImage(draw, 0, 0, cw, ch);
+                let q = 0.72;
+                blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
+                while (blob && blob.size > 35 * 1024 && q > 0.50) {
+                    q -= 0.08;
+                    blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
+                }
+                if (blob && blob.size <= 35 * 1024) break;
+                scale *= 0.8;
+            }
+            if (bmp && bmp.close) bmp.close();
+            if (!blob) throw new Error('compress failed');
+            __prodPhotoBlob = blob;
+            const prev = document.getElementById('prodPhotoPreview');
+            prev.src = URL.createObjectURL(blob); prev.style.display = '';
+            nameEl.textContent = file.name + ' — بعد الضغط ' + Math.max(1, Math.round(blob.size / 1024)) + 'KB';
+        } catch (e) {
+            nameEl.textContent = 'تعذّرت قراءة هذه الصورة — جرّب صورة أخرى';
+        }
+    };
+
+    window.resetProductForm = function () {
+        __prodEditingId = null; __prodPhotoBlob = null; __prodPhotoUrl = '';
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodSecNew').value = '';
+        document.getElementById('prodPhoto').value = '';
+        __prodFillSecSelect('');
+        document.getElementById('prodPhotoPreview').style.display = 'none';
+        document.getElementById('prodPhotoName').textContent = 'لا توجد صورة بعد';
+        document.getElementById('prodFormTitle').textContent = 'إضافة منتج';
+        document.getElementById('prodSaveBtn').textContent = 'حفظ المنتج';
+        document.getElementById('prodCancelEdit').style.display = 'none';
+    };
+
+    window.editProduct = function (id) {
+        const p = __prodCache[id];
+        if (!p) return;
+        __prodEditingId = id; __prodPhotoBlob = null; __prodPhotoUrl = p.imgUrl || '';
+        document.getElementById('prodName').value = p.name || '';
+        document.getElementById('prodPrice').value = p.price ?? '';
+        document.getElementById('prodSecNew').value = '';
+        __prodFillSecSelect(p.sec || '');
+        const prev = document.getElementById('prodPhotoPreview');
+        if (p.imgUrl) { prev.src = p.imgUrl; prev.style.display = ''; document.getElementById('prodPhotoName').textContent = 'الصورة الحالية'; }
+        else { prev.style.display = 'none'; document.getElementById('prodPhotoName').textContent = 'لا توجد صورة بعد'; }
+        document.getElementById('prodFormTitle').textContent = 'تعديل منتج';
+        document.getElementById('prodSaveBtn').textContent = 'حفظ التعديل';
+        document.getElementById('prodCancelEdit').style.display = '';
+        document.getElementById('prodName').focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    async function __prodUploadPhoto(id) {
+        // المسار: products/{هاتف المحل}/{معرّف المنتج}.jpg — نفس اصطلاح الصور الحالية
+        const path = 'products/' + __prodPhone() + '/' + id + '.jpg';
+        const r = storageRef(storage, path);
+        await uploadBytes(r, __prodPhotoBlob, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000,immutable' });
+        return getDownloadURL(r);
+    }
+    async function __prodDeletePhoto(imgUrl) {
+        if (!imgUrl) return;
+        try { await deleteObject(storageRef(storage, imgUrl)); } catch (e) { /* صورة يتيمة محتملة — لا نوقف الحذف */ }
+    }
+
+    window.saveProduct = async function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        const name = document.getElementById('prodName').value.trim();
+        const price = Number(document.getElementById('prodPrice').value);
+        const sec = __prodIsProStore() ? (document.getElementById('prodSecNew').value.trim() || document.getElementById('prodSec').value || '') : '';
+        if (!name) return alert('اكتب اسم المادة.');
+        if (!price || price <= 0) return alert('اكتب سعراً صحيحاً.');
+        const id = __prodEditingId || ('p' + Date.now().toString(36) + Math.floor(Math.random() * 999));
+        const oldUrl = __prodEditingId ? ((__prodCache[id] || {}).imgUrl || '') : '';
+        try {
+            window.showLoading(true);
+            let imgUrl = __prodPhotoUrl || oldUrl || '';
+            if (__prodPhotoBlob) imgUrl = await __prodUploadPhoto(id);   // Storage أولاً، ثم السجل برابطه
+            const d = await __resGas('RES_PRODUCT_SAVE', { id: id, name: name, price: price, sec: sec, imgUrl: imgUrl });
+            window.showLoading(false);
+            if (!d || !d.success) return alert('تعذّر حفظ المنتج: ' + ((d && d.msg) || 'حاول مجدداً'));
+            __prodCache[id] = d.product;
+            if (d.sections) __prodSections = d.sections;
+            __prodCacheSave(); resetProductForm(); renderProducts();
+            alert('تم حفظ المنتج ✅');
+        } catch (e) {
+            window.showLoading(false);
+            alert('تعذّر حفظ المنتج — تحقق من الاتصال وحاول مجدداً.');
+        }
+    };
+
+    window.toggleProductAvail = async function (id) {
+        const p = __prodCache[id];
+        if (!p) return;
+        try {
+            const d = await __resGas('RES_PRODUCT_SAVE', {
+                id: id, name: p.name, price: Number(p.price || 0), sec: __prodIsProStore() ? (p.sec || '') : '',
+                imgUrl: p.imgUrl || '', available: p.available === false
+            });
+            if (d && d.success) { __prodCache[id] = d.product; __prodCacheSave(); renderProducts(); }
+            else alert('تعذّر تغيير الإتاحة.');
+        } catch (e) { alert('تعذّر تغيير الإتاحة — تحقق من الاتصال.'); }
+    };
+
+    window.deleteProduct = async function (id) {
+        const p = __prodCache[id] || {};
+        if (!confirm('حذف المنتج «' + (p.name || '') + '»؟ ستُحذف صورته من التخزين أيضاً.')) return;
+        try {
+            window.showLoading(true);
+            const d = await __resGas('RES_PRODUCT_DELETE', { id: id });
+            if (!d || !d.success) { window.showLoading(false); return alert('تعذّر حذف المنتج: ' + ((d && d.msg) || 'حاول مجدداً')); }
+            await __prodDeletePhoto(d.imgUrl || p.imgUrl || '');   // حذف الصورة من Storage بعد حذف السجل
+            delete __prodCache[id];
+            __prodCacheSave();
+            if (__prodEditingId === id) resetProductForm();
+            window.showLoading(false);
+            renderProducts();
+        } catch (e) {
+            window.showLoading(false);
+            alert('تعذّر حذف المنتج — تحقق من الاتصال وحاول مجدداً.');
+        }
+    };
+
+
     bindVoiceButton();
     setTimeout(() => { if (restoreActiveVoicePayload()) retryActiveVoiceOrder(); }, 4500);
 </script>
