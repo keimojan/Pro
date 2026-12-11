@@ -927,6 +927,40 @@
 
                     <!-- [PRODUCTS-RESTORE] قسم منتجاتي: اسم المادة + تصنيف + صورة مضغوطة إلى Storage -->
                     <div id="productsPanel" class="hidden-section">
+                        <!-- [PANEL-FIX] بطاقة حالة المحل وساعات العمل — كما كانت في القسم القديم -->
+                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
+                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🏪 حالة <span id="shopStateName">المحل</span> وساعات العمل</div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="fw-bold" style="font-size: 0.85rem;">الحالة:</span>
+                                <button type="button" id="shopOpenBtn" class="prod-act edit" style="padding: 8px 18px; font-size: 0.82rem;" onclick="toggleShopOpen()">🟢 مفتوح</button>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fw-bold" style="font-size: 0.8rem;">من الساعة</span>
+                                <input type="time" id="shopFrom" class="custom-input shadow-sm" style="flex: 1;">
+                                <span class="fw-bold" style="font-size: 0.8rem;">إلى</span>
+                                <input type="time" id="shopTo" class="custom-input shadow-sm" style="flex: 1;">
+                            </div>
+                            <button type="button" id="shopHoursBtn" class="magical-submit-btn" style="padding: 10px;" onclick="saveShopHours()">حفظ ساعات العمل</button>
+                            <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">عند إغلاق المحل أو خارج الساعات: الزبون يعرف أن المطعم مغلق ولا يُقبل أي طلب. ترك الساعات فارغة = بلا قيد زمني. الساعات بتوقيت <span id="shopTzArea">الحويجة</span>.</div>
+                        </div>
+                        <!-- [PANEL-FIX] بطاقة أسعار التوصيل لمناطق المحل — كما كانت -->
+                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
+                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">💰 أسعار التوصيل لمناطقك</div>
+                            <div id="feeRows"><div class="text-muted fw-bold mb-2" style="font-size: 0.78rem;">جارٍ التحميل…</div></div>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <input type="text" id="feeAreaName" class="custom-input shadow-sm" style="flex: 1.4;" placeholder="اسم المنطقة">
+                                <input type="number" id="feeAreaPrice" class="custom-input shadow-sm" style="flex: 1;" placeholder="الأجور (د.ع)" min="0">
+                                <button type="button" id="feeAddBtn" class="prod-act edit" style="padding: 10px 14px; font-size: 0.8rem;" onclick="addFeeArea()">➕ إضافة</button>
+                            </div>
+                            <div class="text-muted fw-bold" style="font-size: 0.7rem;">هذه قائمتك الخاصة وتُقدَّم دائماً: الزبون يدفع حسب منطقته، ومنطقة غير موجودة هنا = لا توصيل لها. أي إضافة أو حذف يُحفظ فوراً وينطبق على الطلبات الجديدة.</div>
+                        </div>
+                        <!-- [PANEL-FIX] بطاقة موقع المحل — كما كانت في القسم القديم -->
+                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
+                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">📍 موقع محلك</div>
+                            <div class="fw-bold mb-2" style="font-size: 0.82rem;" id="shopLocTxt">غير محدد بعد</div>
+                            <button type="button" id="shopLocBtn" class="magical-submit-btn" style="padding: 10px;" onclick="captureShopLoc()">📍 حدّد موقعي الحالي (GPS)</button>
+                            <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">قف داخل محلك واضغط الزر: موقعك يُستخدم لحساب بُعد الزبون عنك ولوصول الكابتن إليك، ويُقدَّم دائماً على موقع التسجيل.</div>
+                        </div>
                         <div class="p-3 mb-3" style="background: rgba(255,255,255,0.65); border-radius: 18px;">
                             <div class="fw-black mb-2" id="prodFormTitle" style="font-size: 0.95rem;">إضافة منتج</div>
                             <div class="row g-2">
@@ -1202,25 +1236,118 @@
     function equalTo() { return { __eq: true }; }
     function __snapOf(v) { return { val: function () { return v; }, exists: function () { return v != null; } }; }
 
+    /* [PANEL-FIX] ترميز كلمة السر للجلسة بسلامة UTF-8: btoa وحده
+       يرمي خطأ مع كلمة سر عربية/يونيكود فينكسر حفظ الجلسة.
+       الصيغة الجديدة 'u:'+base64(UTF-8)، والقديمة base64 خام
+       تُفك كما كانت — جلسات قائمة لا تنكسر. */
+    function __pwEnc(pw) { return 'u:' + btoa(unescape(encodeURIComponent(String(pw || '')))); }
+    function __pwDec(v) {
+        const t = String(v || '');
+        if (t.indexOf('u:') === 0) { try { return decodeURIComponent(escape(atob(t.slice(2)))); } catch (e) { return ''; } }
+        try { return atob(t); } catch (e) { return ''; }
+    }
     function __resCreds() {
         try {
             const s = JSON.parse(localStorage.getItem('hut_res_session') || '{}');
             let pw = '';
-            if (s.password) { try { pw = atob(s.password); } catch (e) {} }
-            if (!pw) { const pp = localStorage.getItem('hut_res_pending_pass'); if (pp) { try { pw = atob(pp); } catch (e) {} } }
+            if (s.password) { try { pw = __pwDec(s.password); } catch (e) {} }
+            if (!pw) { const pp = localStorage.getItem('hut_res_pending_pass'); if (pp) { try { pw = __pwDec(pp); } catch (e) {} } }
             const ph = s.phone || localStorage.getItem('hut_res_pending') || regPhone || '';
             return { phone: normalizeSystemPhone(ph || ''), password: pw };
         } catch (e) { return { phone: '', password: '' }; }
     }
 
+    /* ════════════════════════════════════════════════════════════
+       [PANEL-FIX-GATE] بوّابة نداءات GAS — على نمط GasGate في
+       تطبيق السائق (حادثة 2026-12-11: قاطع الخادم أوقف حساب
+       متجر برو أثناء حفظ منتج لتجمّع جلب اللوحة + منتجاتي +
+       الحفظ فوق 5 نداءات في 5 ثوانٍ).
+       كل نداء GAS من اللوحة يمرّ من هنا حصراً:
+       · تسلسل واحد، وسقف صلب 3 نداءات في أي نافذة 5 ثوانٍ
+         متحركة — النداء الأول فوري، والتقييد على التتابع فقط.
+       · أولوية لأفعال الطلبات (إنشاء/تعديل طلب) على الجلب
+         والقياس.
+       · صمت عند ردّ الإيقاف (retry_after_seconds): لا شبكة
+         إطلاقاً حتى تنتهي المهلة، ويُعاد الردّ المحفوظ محلياً
+         بلا أي إعادة محاولة أثناء الإيقاف.
+       نداءات panelSync السحابية ليست GAS فلا تدخل البوّابة.
+       ════════════════════════════════════════════════════════════ */
+    const __gasGate = { qHigh: [], qNorm: [], stamps: [], pumping: false,
+                        silenceUntil: 0, blockResp: null, executed: 0, throttled: 0 };
+    function __gasObserve(d) {
+        const ra = Number(d && d.retry_after_seconds) || 0;
+        if (ra > 0 && (!d || d.success !== true)) {
+            __gasGate.silenceUntil = Date.now() + ra * 1000;
+            __gasGate.blockResp = d;
+        }
+    }
+    function __gasBlockResp() {
+        const remain = Math.max(1, Math.ceil((__gasGate.silenceUntil - Date.now()) / 1000));
+        const base = __gasGate.blockResp || {};
+        return Object.assign({}, base, { success: false, retry_after_seconds: remain,
+            msg: base.msg || 'لقد تجاوزت عدد النداءات المسموح به، وتم إيقافك مؤقتاً.' });
+    }
+    function __gasGateRun(fn, high) {
+        return new Promise(function (resolve, reject) {
+            (high ? __gasGate.qHigh : __gasGate.qNorm).push({ fn: fn, resolve: resolve, reject: reject });
+            __gasPump();
+        });
+    }
+    async function __gasPump() {
+        if (__gasGate.pumping) return;
+        __gasGate.pumping = true;
+        try {
+            while (__gasGate.qHigh.length || __gasGate.qNorm.length) {
+                const job = __gasGate.qHigh.length ? __gasGate.qHigh.shift() : __gasGate.qNorm.shift();
+                if (Date.now() < __gasGate.silenceUntil) {
+                    __gasGate.throttled++;
+                    job.resolve(__gasBlockResp());   // صمت: رد محفوظ، صفر شبكة
+                    continue;
+                }
+                while (true) {
+                    const t = Date.now();
+                    __gasGate.stamps = __gasGate.stamps.filter(x => t - x < 5000);
+                    if (__gasGate.stamps.length < 3) break;
+                    __gasGate.throttled++;
+                    const wait = __gasGate.stamps[0] + 5000 - t + 60;
+                    await new Promise(r => setTimeout(r, wait > 0 ? wait : 60));
+                    if (Date.now() < __gasGate.silenceUntil) break;
+                }
+                if (Date.now() < __gasGate.silenceUntil) {
+                    __gasGate.throttled++;
+                    job.resolve(__gasBlockResp());
+                    continue;
+                }
+                __gasGate.stamps.push(Date.now());
+                __gasGate.executed++;
+                try {
+                    const d = await job.fn();
+                    __gasObserve(d);
+                    job.resolve(d);
+                } catch (e) { job.reject(e); }
+            }
+        } finally { __gasGate.pumping = false; }
+    }
+    /* نداء GAS خام (GET/POST) عبر البوّابة، يعيد كائن JSON محلّلاً.
+       الصمت يعيد ردّ الإيقاف المحفوظ بلا شبكة. */
+    function __gasFetchJson(url, options, high) {
+        return __gasGateRun(async function () {
+            const r = await fetch(url, options);
+            return r.json();
+        }, !!high);
+    }
+
     async function __resGas(action, extra) {
         const c = __resCreds();
-        const r = await fetch(API_URL, {
-            method: 'POST',
-            body: JSON.stringify(Object.assign(
-                { action: action, token: API_TOKEN, phone: c.phone, password: c.password }, extra || {}))
-        });
-        return r.json();
+        const high = action === 'RES_CREATE_ORDER' || action === 'RES_ORDER_PATCH';
+        return __gasGateRun(async function () {
+            const r = await fetch(API_URL, {
+                method: 'POST',
+                body: JSON.stringify(Object.assign(
+                    { action: action, token: API_TOKEN, phone: c.phone, password: c.password }, extra || {}))
+            });
+            return r.json();
+        }, high);
     }
 
     /* ────────────────────────────────────────────────────────
@@ -1414,8 +1541,7 @@
         if (!phone || !pass) return false;
         const p = normalizeSystemPhone(phone);
         try {
-            const r = await fetch(`${API_URL}?action=checkRes&phone=${p}&password=${encodeURIComponent(pass)}&token=${API_TOKEN}`);
-            const d = await r.json();
+            const d = await __gasFetchJson(`${API_URL}?action=checkRes&phone=${p}&password=${encodeURIComponent(pass)}&token=${API_TOKEN}`);
             if (d && d._token) {
                 await signInWithCustomToken(auth, d._token);
                 console.log("✅ المطعم: تمت إعادة المصادقة بنجاح");
@@ -1587,6 +1713,7 @@
                     return d.orderId;
                 }
                 lastCode = String((d && (d.err || d.msg)) || 'server_error');
+                if (d && Number(d.retry_after_seconds) > 0) break;  // إيقاف قاطع: لا إعادة محاولة
                 if (i === 3) break;
                 await new Promise(r => setTimeout(r, 800 * i));
             } catch (e) {
@@ -1607,7 +1734,7 @@
         if (s) {
             try {
                 const sess = JSON.parse(s);
-                if (sess.phone && sess.password) await ensureResAuth(sess.phone, atob(sess.password));
+                if (sess.phone && sess.password) await ensureResAuth(sess.phone, __pwDec(sess.password));
             } catch (e) {}
         }
         return !!auth.currentUser;
@@ -1620,7 +1747,7 @@
             if (s) {
                 try {
                     const sess = JSON.parse(s);
-                    if (sess.phone && sess.password) ensureResAuth(sess.phone, atob(sess.password));
+                    if (sess.phone && sess.password) ensureResAuth(sess.phone, __pwDec(sess.password));
                 } catch (e) {}
             }
         }
@@ -2100,21 +2227,21 @@
             try {
                 const session = JSON.parse(sessionStr);
                 if (session.password) {
-                    document.getElementById('checkPassword').value = atob(session.password);
+                    document.getElementById('checkPassword').value = __pwDec(session.password);
                 }
                 if ((Date.now() - session.timestamp) < 24 * 3600000) {
                     document.getElementById('checkPhone').value = session.phone.startsWith('0') ? session.phone : '0' + session.phone;
                     currentResName = session.name;
                     regPhone = session.phone;
                     if (session.lat && session.lng) { regLat = parseFloat(session.lat); regLng = parseFloat(session.lng); }
-                    if (session.password) { ensureResAuth(session.phone, atob(session.password)); }
+                    if (session.password) { ensureResAuth(session.phone, __pwDec(session.password)); }
                     enterDashboard(); return true;
                 }
             } catch(e) {}
         } else if (pendingStr) {
             document.getElementById('checkPhone').value = pendingStr;
             const pendingPass = localStorage.getItem('hut_res_pending_pass');
-            if (pendingPass) document.getElementById('checkPassword').value = atob(pendingPass);
+            if (pendingPass) document.getElementById('checkPassword').value = __pwDec(pendingPass);
             showWaitingRoom(); return true;
         }
         return false;
@@ -2294,14 +2421,13 @@
         if (!passAttempt) return alert("يرجى إدخال كلمة المرور.");
 
         window.showLoading(true);
-        fetch(`${API_URL}?action=checkRes&phone=${phone}&password=${encodeURIComponent(passAttempt)}&token=${API_TOKEN}`)
-            .then(r => r.json())
+        __gasFetchJson(`${API_URL}?action=checkRes&phone=${phone}&password=${encodeURIComponent(passAttempt)}&token=${API_TOKEN}`)
             .then(data => handleLogin(data, phone, passAttempt))
             .catch(() => { window.showLoading(false); alert("خطأ في الاتصال، حاول مجدداً."); });
     };
 
     function sendRegistration(name, phone, password, area, comm, pay, lat, lng, priceListStr) {
-        fetch(API_URL, {
+        __gasFetchJson(API_URL, {
             method: 'POST',
             body: JSON.stringify({ 
                 action: 'RESTAURANT_REG', 
@@ -2314,7 +2440,7 @@
             window.showLoading(false);
             localStorage.setItem('hut_res_phone', phone);
             localStorage.setItem('hut_res_pending', phone);
-            localStorage.setItem('hut_res_pending_pass', btoa(password));
+            localStorage.setItem('hut_res_pending_pass', __pwEnc(password));
             // 📍 نحفظ إحداثيات التسجيل محلياً فوراً — تُستعمل للطلبات إلى أن
             //    يؤكدها السيرفر عبر استجابة checkRes.
             try {
@@ -2355,11 +2481,10 @@
         let pass  = document.getElementById('checkPassword').value.trim();
         if (!pass) {
             const savedPass = localStorage.getItem('hut_res_pending_pass');
-            if (savedPass) pass = atob(savedPass);
+            if (savedPass) pass = __pwDec(savedPass);
         }
 
-        fetch(`${API_URL}?action=checkRes&phone=${phone}&password=${encodeURIComponent(pass)}&token=${API_TOKEN}`)
-            .then(r => r.json())
+        __gasFetchJson(`${API_URL}?action=checkRes&phone=${phone}&password=${encodeURIComponent(pass)}&token=${API_TOKEN}`)
             .then(data => {
                 if (data.status === "active" || data.status === "inactive") {
                     clearInterval(waitingPollingTimer);
@@ -2380,7 +2505,7 @@
                         phone, name: data.name, payType: data.payType || 'المطعم يدفع',
                         comm: commRaw, 
                         timestamp: Date.now(),
-                        password: btoa(pass),
+                        password: __pwEnc(pass),
                         lat: regLat, lng: regLng
                     }));
                     applyServerProfile(data, phone);
@@ -2438,14 +2563,14 @@
                 phone, name: data.name, payType: data.payType || 'المطعم يدفع',
                 comm: commRaw,
                 timestamp: Date.now(),
-                password: btoa(passAttempt)
+                password: __pwEnc(passAttempt)
             }));
             applyServerProfile(data, phone);
             enterDashboard();
         } else if (data.status === "pending" || data.status === "waiting") {
             localStorage.setItem('hut_res_phone', phone); 
             localStorage.setItem('hut_res_pending', phone);
-            localStorage.setItem('hut_res_pending_pass', btoa(passAttempt));
+            localStorage.setItem('hut_res_pending_pass', __pwEnc(passAttempt));
             showWaitingRoom();
         } else if (data.status === "banned") {
             alert("⚠️ الحساب محظور."); localStorage.clear(); sessionStorage.clear();
@@ -3656,12 +3781,157 @@
         sel.value = selected || '';
     }
 
+    /* ════════════════════════════════════════════════════════════
+       [PANEL-FIX] حالة المحل وساعات العمل + أسعار التوصيل + موقع
+       المحل — أُرجعت كما كانت في قسم المنتجات القديم، لكن عبر
+       GAS (RES_SHOP_GET / RES_SHOP_STATE_SAVE / RES_SHOP_FEES_SAVE)
+       بدل كتابة RTDB المباشرة، وكلها عبر بوّابة النداءات.
+       الحفظ الخادمي: الحالة/الساعات/الموقع في
+       stores/{phone}/profile {open,from,to,lat,lng} — يقرأها
+       تطبيق الزبون (openNow) والخادم عند إنشاء الطلب؛ والأسعار
+       في restaurants/{phone}/priceList (المصدر الموثوق الذي
+       يقرأه الخادم والزبون) مع مرآتي delivery_prices و
+       delivery_areas. جلب واحد عند أول فتح للتبويب في الجلسة،
+       وكاش localStorage للرسم الفوري — قانون الكاش محترم.
+       ════════════════════════════════════════════════════════════ */
+    let __shopProfile = {};      // {open,from,to,lat,lng}
+    let __shopReg = { name: '', area: '', lat: null, lng: null };
+    let __fees = {}, __feesOwn = false, __shopLoaded = false, __shopBusy = false;
+    function __shopCacheKey() { return 'pro_res_shop_v1_' + __prodPhone(); }
+    function __shopCacheSave() {
+        try { localStorage.setItem(__shopCacheKey(), JSON.stringify(
+            { profile: __shopProfile, reg: __shopReg, fees: __fees, feesOwn: __feesOwn })); } catch (e) {}
+    }
+    function __shopCacheLoad() {
+        try {
+            const d = JSON.parse(localStorage.getItem(__shopCacheKey()) || '{}');
+            if (d.profile) __shopProfile = d.profile;
+            if (d.reg) __shopReg = d.reg;
+            if (d.fees) { __fees = d.fees; __feesOwn = !!d.feesOwn; }
+        } catch (e) {}
+    }
+    function __shopFem(n) { return /(مرطبات|مشويات|حلويات|مأكولات)/.test(n) || /ة$/.test(String(n).trim()) || /ات$/.test(String(n).trim()); }
+    function __renderShopState() {
+        const name = __shopReg.name || __shopProfile.name || 'المحل';
+        const open = __shopProfile.open !== false;
+        const fem = __shopFem(name);
+        const title = document.getElementById('shopStateName');
+        if (title) title.textContent = name;
+        const btn = document.getElementById('shopOpenBtn');
+        if (btn) btn.textContent = (open ? '🟢 ' : '🔴 ') + name + ' ' + (fem ? (open ? 'مفتوحة' : 'مغلقة') : (open ? 'مفتوح' : 'مغلق'));
+        const tz = document.getElementById('shopTzArea');
+        if (tz) tz.textContent = __shopReg.area || 'الحويجة';
+        const f = document.getElementById('shopFrom'), u = document.getElementById('shopTo');
+        if (f && document.activeElement !== f) f.value = __shopProfile.from || '';
+        if (u && document.activeElement !== u) u.value = __shopProfile.to || '';
+        const loc = document.getElementById('shopLocTxt');
+        if (loc) {
+            if (__shopProfile.lat != null && __shopProfile.lng != null)
+                loc.textContent = '📌 موقعك المحفوظ من لوحتك: ' + Number(__shopProfile.lat).toFixed(5) + '، ' + Number(__shopProfile.lng).toFixed(5);
+            else if (__shopReg.lat != null && __shopReg.lng != null)
+                loc.textContent = '📌 يعمل حالياً بموقع التسجيل: ' + Number(__shopReg.lat).toFixed(5) + '، ' + Number(__shopReg.lng).toFixed(5) + ' — حدّد موقعك هنا ليُقدَّم عليه';
+            else loc.textContent = 'غير محدد بعد — حدّده بالزر تحت';
+        }
+    }
+    function __feesBase() { return __feesOwn ? Object.assign({}, __fees)
+        : Object.assign({}, (typeof myCustomPriceList === 'object' && myCustomPriceList) || {}); }
+    function __renderFees() {
+        const box = document.getElementById('feeRows');
+        if (!box) return;
+        const base = __feesBase();
+        const names = Object.keys(base);
+        box.innerHTML = names.length ? names.map(n =>
+            '<div class="d-flex align-items-center justify-content-between mb-1" style="background: rgba(255,255,255,0.65); border-radius: 12px; padding: 7px 11px;">' +
+            '<span class="fw-bold" style="font-size: 0.82rem;">' + __prodEsc(n) + '</span>' +
+            '<span class="fw-black" style="font-size: 0.82rem; color: var(--primary-blue-dark);">' + (Number(base[n]) || 0).toLocaleString('ar-IQ') + ' د.ع</span>' +
+            '<button type="button" class="prod-act del" style="padding: 5px 11px; font-size: 0.74rem;" data-del="' + __prodEsc(n) + '">حذف</button></div>'
+        ).join('') : '<div class="text-muted fw-bold mb-2" style="font-size: 0.78rem;">لا مناطق بعد — أضف أول منطقة تحت.</div>';
+        box.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => window.delFeeArea(b.dataset.del); });
+    }
+    async function __shopLoad() {
+        __shopCacheLoad();
+        __renderShopState(); __renderFees();      // رسم فوري من الكاش
+        if (__shopLoaded) return;                  // جلب واحد في الجلسة
+        __shopLoaded = true;
+        try {
+            const d = await __resGas('RES_SHOP_GET', {});
+            if (d && d.success) {
+                __shopProfile = d.profile || {};
+                __shopReg = d.reg || __shopReg;
+                __fees = d.fees || {}; __feesOwn = !!d.feesOwn;
+                if (__feesOwn) myCustomPriceList = Object.assign({}, __fees);
+                __shopCacheSave(); __renderShopState(); __renderFees();
+            } else __shopLoaded = false;
+        } catch (e) { __shopLoaded = false; /* الكاش يبقى معروضاً */ }
+    }
+    async function __shopSaveState(fields, okMsg) {
+        if (__shopBusy) return;
+        __shopBusy = true;
+        try {
+            const d = await __resGas('RES_SHOP_STATE_SAVE', fields);
+            if (d && d.success) {
+                __shopProfile = d.profile || __shopProfile;
+                __shopCacheSave(); __renderShopState();
+                if (okMsg) alert(okMsg);
+            } else alert('تعذّر الحفظ: ' + ((d && d.msg) || 'حاول مجدداً'));
+        } catch (e) { alert('تعذّر الحفظ — تحقق من الاتصال.'); }
+        finally { __shopBusy = false; }
+    }
+    window.toggleShopOpen = function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        __shopSaveState({ open: __shopProfile.open === false });
+    };
+    window.saveShopHours = function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        const f = document.getElementById('shopFrom').value, u = document.getElementById('shopTo').value;
+        if ((f && !u) || (!f && u)) return alert('حدّد الساعتين معاً (من وإلى) أو اتركهما فارغتين.');
+        __shopSaveState({ from: f || '', to: u || '' }, 'تم حفظ ساعات العمل ✅');
+    };
+    window.captureShopLoc = function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        if (!navigator.geolocation) return alert('جهازك لا يدعم تحديد الموقع.');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            __shopSaveState({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'تم حفظ موقع محلك ✅');
+        }, function () { alert('تعذّر تحديد الموقع — فعّل GPS واسمح بالوصول.'); },
+        { enableHighAccuracy: true, timeout: 15000 });
+    };
+    async function __saveFees(next) {
+        if (__shopBusy) return;
+        __shopBusy = true;
+        try {
+            const d = await __resGas('RES_SHOP_FEES_SAVE', { fees: next });
+            if (d && d.success) {
+                __fees = d.fees || next; __feesOwn = true;
+                myCustomPriceList = Object.assign({}, __fees);
+                __shopCacheSave(); __renderFees();
+            } else alert('تعذّر حفظ الأسعار: ' + ((d && d.msg) || 'حاول مجدداً'));
+        } catch (e) { alert('تعذّر حفظ الأسعار — تحقق من الاتصال.'); }
+        finally { __shopBusy = false; }
+    }
+    window.addFeeArea = async function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        const nameEl = document.getElementById('feeAreaName'), priceEl = document.getElementById('feeAreaPrice');
+        const n = (nameEl.value || '').trim();
+        if (n.length < 2) return alert('اكتب اسم المنطقة.');
+        if (/[.$#\[\]\/]/.test(n)) return alert('اسم المنطقة يحتوي رموزاً غير مسموحة.');
+        if (priceEl.value === '' || !(Number(priceEl.value) >= 0)) return alert('اكتب أجور التوصيل (٠ تعني مجاناً).');
+        const next = __feesBase(); next[n] = Number(priceEl.value);
+        nameEl.value = ''; priceEl.value = '';
+        await __saveFees(next);
+    };
+    window.delFeeArea = async function (n) {
+        if (!confirm('حذف منطقة «' + n + '» من أسعار التوصيل؟')) return;
+        const next = __feesBase(); delete next[n];
+        await __saveFees(next);
+    };
+
     window.openProductsTab = async function () {
         if (!__prodPhone()) {
             document.getElementById('productsList').innerHTML = '<div class="text-center text-muted fw-bold py-4 small">سجّل الدخول أولاً لعرض منتجاتك.</div>';
             return;
         }
         __prodCacheLoad();
+        __shopLoad();
         __prodApplySecVisibility();
         __prodFillSecSelect(document.getElementById('prodSec').value);
         renderProducts();                       // رسم فوري من الكاش
@@ -3807,7 +4077,9 @@
         try { await deleteObject(storageRef(storage, imgUrl)); } catch (e) { /* صورة يتيمة محتملة — لا نوقف الحذف */ }
     }
 
+    let __prodSaving = false;
     window.saveProduct = async function () {
+        if (__prodSaving) return;               // ضغطة واحدة حتى ينتهي الحفظ
         if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
         const name = document.getElementById('prodName').value.trim();
         const price = Number(document.getElementById('prodPrice').value);
@@ -3816,6 +4088,9 @@
         if (!price || price <= 0) return alert('اكتب سعراً صحيحاً.');
         const id = __prodEditingId || ('p' + Date.now().toString(36) + Math.floor(Math.random() * 999));
         const oldUrl = __prodEditingId ? ((__prodCache[id] || {}).imgUrl || '') : '';
+        __prodSaving = true;
+        const saveBtn = document.getElementById('prodSaveBtn');
+        if (saveBtn) saveBtn.disabled = true;
         try {
             window.showLoading(true);
             let imgUrl = __prodPhotoUrl || oldUrl || '';
@@ -3830,6 +4105,9 @@
         } catch (e) {
             window.showLoading(false);
             alert('تعذّر حفظ المنتج — تحقق من الاتصال وحاول مجدداً.');
+        } finally {
+            __prodSaving = false;
+            if (saveBtn) saveBtn.disabled = false;
         }
     };
 
