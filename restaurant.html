@@ -967,13 +967,7 @@
                             </div>
                             <div class="text-muted fw-bold" style="font-size: 0.7rem;">هذه قائمتك الخاصة وتُقدَّم دائماً: الزبون يدفع حسب منطقته، ومنطقة غير موجودة هنا = لا توصيل لها. أي إضافة أو حذف يُحفظ فوراً وينطبق على الطلبات الجديدة.</div>
                         </div>
-                        <!-- [PANEL-FIX] بطاقة موقع المحل — كما كانت في القسم القديم -->
-                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
-                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">📍 موقع محلك</div>
-                            <div class="fw-bold mb-2" style="font-size: 0.82rem;" id="shopLocTxt">غير محدد بعد</div>
-                            <button type="button" id="shopLocBtn" class="magical-submit-btn" style="padding: 10px;" onclick="captureShopLoc()">📍 حدّد موقعي الحالي (GPS)</button>
-                            <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">قف داخل محلك واضغط الزر: موقعك يُستخدم لحساب بُعد الزبون عنك ولوصول الكابتن إليك، ويُقدَّم دائماً على موقع التسجيل.</div>
-                        </div>
+                        <!-- [V40-REMOVE-LOCATION] لا بطاقة موقع في «منتجاتي» إطلاقاً — الموقع ثابت من التسجيل الأول، بلا بطاقة وبلا زر GPS وبلا إحداثيات ظاهرة. -->
                         <div class="p-3 mb-3" style="background: rgba(255,255,255,0.65); border-radius: 18px;">
                             <div class="fw-black mb-2" id="prodFormTitle" style="font-size: 0.95rem;">إضافة منتج</div>
                             <div class="row g-2">
@@ -3807,7 +3801,7 @@
        delivery_areas. جلب واحد عند أول فتح للتبويب في الجلسة،
        وكاش localStorage للرسم الفوري — قانون الكاش محترم.
        ════════════════════════════════════════════════════════════ */
-    let __shopProfile = {};      // {open,from,to,lat,lng,coverUrl} — [V40-COVER] coverUrl غلاف المتجر
+    let __shopProfile = {};      // {open,from,to,coverUrl} — [V40-COVER] coverUrl غلاف المتجر؛ [V40-REMOVE-LOCATION] لا lat/lng من اللوحة
     let __shopReg = { name: '', area: '', lat: null, lng: null };
     let __fees = {}, __feesOwn = false, __shopLoaded = false, __shopBusy = false;
     function __shopCacheKey() { return 'pro_res_shop_v1_' + __prodPhone(); }
@@ -3846,14 +3840,7 @@
         const f = document.getElementById('shopFrom'), u = document.getElementById('shopTo');
         if (f && document.activeElement !== f) f.value = __shopProfile.from || '';
         if (u && document.activeElement !== u) u.value = __shopProfile.to || '';
-        const loc = document.getElementById('shopLocTxt');
-        if (loc) {
-            if (__shopProfile.lat != null && __shopProfile.lng != null)
-                loc.textContent = '📌 موقعك المحفوظ من لوحتك: ' + Number(__shopProfile.lat).toFixed(5) + '، ' + Number(__shopProfile.lng).toFixed(5);
-            else if (__shopReg.lat != null && __shopReg.lng != null)
-                loc.textContent = '📌 يعمل حالياً بموقع التسجيل: ' + Number(__shopReg.lat).toFixed(5) + '، ' + Number(__shopReg.lng).toFixed(5) + ' — حدّد موقعك هنا ليُقدَّم عليه';
-            else loc.textContent = 'غير محدد بعد — حدّده بالزر تحت';
-        }
+        /* [V40-REMOVE-LOCATION] لا عرض موقع هنا — الموقع ثابت من التسجيل الأول. */
     }
     function __feesBase() { return __feesOwn ? Object.assign({}, __fees)
         : Object.assign({}, (typeof myCustomPriceList === 'object' && myCustomPriceList) || {}); }
@@ -3887,6 +3874,8 @@
         } catch (e) { __shopLoaded = false; /* الكاش يبقى معروضاً */ }
     }
     async function __shopSaveState(fields, okMsg) {
+        /* [V40-REMOVE-LOCATION] اللوحة لا ترسل إحداثيات أبداً — الموقع ثابت من التسجيل الأول. */
+        if (fields) { delete fields.lat; delete fields.lng; }
         if (__shopBusy) return;
         __shopBusy = true;
         try {
@@ -3910,14 +3899,7 @@
         if ((f && !u) || (!f && u)) return alert('حدّد الساعتين معاً (من وإلى) أو اتركهما فارغتين.');
         __shopSaveState({ from: f || '', to: u || '' }, 'تم حفظ ساعات العمل ✅');
     };
-    window.captureShopLoc = function () {
-        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
-        if (!navigator.geolocation) return alert('جهازك لا يدعم تحديد الموقع.');
-        navigator.geolocation.getCurrentPosition(function (pos) {
-            __shopSaveState({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'تم حفظ موقع محلك ✅');
-        }, function () { alert('تعذّر تحديد الموقع — فعّل GPS واسمح بالوصول.'); },
-        { enableHighAccuracy: true, timeout: 15000 });
-    };
+    /* [V40-REMOVE-LOCATION] حُذفت دالة تحديد الموقع نهائياً — لا GPS من اللوحة، الموقع ثابت من التسجيل الأول. */
     /* [V40-COVER] رفع غلاف جديد: نفس ضغط صور المنتجات (أطول ضلع 600px،
        JPEG ‏0.72→0.50‏، هدف ≤35KB، 4 جولات) — Storage فقط، والرابط وحده في السجل. */
     let __coverPhotoBlob = null;
