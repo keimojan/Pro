@@ -561,7 +561,18 @@
         @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
-    </style>
+            /* ===== [STORE-TAB] تبويب منتجاتي — إضافات فقط ===== */
+        .prod-row { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid rgba(0,0,0,0.05); border-radius:16px; padding:10px 12px; margin-bottom:10px; }
+        .prod-thumb { width:56px; height:56px; border-radius:12px; object-fit:cover; flex:none; background:rgba(15,23,42,0.05); }
+        .prod-thumb-empty { display:flex; align-items:center; justify-content:center; color:#94a3b8; }
+        .prod-info { flex:1; min-width:0; }
+        .prod-name { font-weight:800; font-size:0.92rem; color:var(--primary-blue-dark); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .prod-price { font-weight:800; font-size:0.85rem; color:#ea580c; margin-top:2px; }
+        .prod-act { border:none; border-radius:10px; padding:8px 10px; font-family:'Cairo'; font-weight:800; font-size:0.75rem; cursor:pointer; flex:none; }
+        .prod-act.edit { background:rgba(249,115,22,0.12); color:#c2410c; }
+        .prod-act.del { background:rgba(239,68,68,0.10); color:#b91c1c; }
+        .prod-photo-preview { width:72px; height:72px; border-radius:14px; object-fit:cover; border:1px solid rgba(0,0,0,0.06); }
+</style>
 </head>
 <body>
 
@@ -889,7 +900,7 @@
                         <div class="toggle-btn py-2" id="tabTodayArchive" onclick="switchListTab('archive')" style="background: transparent;">
                             مكتملة اليوم
                         </div>
-                        <div class="toggle-btn py-2" id="tabProducts" onclick="switchListTab('products')" style="background: transparent;">
+                        <div class="toggle-btn py-2" id="tabProducts" onclick="openProductsTab()" style="background: transparent;">
                             منتجاتي
                         </div>
                     </div>
@@ -927,20 +938,6 @@
 
                     <!-- [PRODUCTS-RESTORE] قسم منتجاتي: اسم المادة + تصنيف + صورة مضغوطة إلى Storage -->
                     <div id="productsPanel" class="hidden-section">
-                        <!-- [V40-COVER] بطاقة صورة غلاف المتجر — أُعيدت كما كانت في V40 -->
-                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
-                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🖼️ صورة غلاف المتجر</div>
-                            <img id="shopCoverImg" style="display:none; width:100%; max-height:180px; object-fit:cover; border-radius:14px; margin-bottom:8px;" alt="غلاف المتجر">
-                            <div class="fw-bold mb-2" style="font-size: 0.82rem;" id="shopCoverTxt">لا غلاف بعد — سيظهر للزبون أول منتج مصوَّر.</div>
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <input type="file" id="shopCoverPhoto" accept="image/*" class="d-none" onchange="processCoverImage(this)">
-                                <label for="shopCoverPhoto" class="btn btn-sm fw-bold" style="background: rgba(15,23,42,0.06); border-radius: 12px; cursor: pointer;">📷 رفع صورة غلاف</label>
-                                <span id="shopCoverName" class="small text-muted fw-bold">لا توجد صورة بعد</span>
-                            </div>
-                            <button type="button" id="shopCoverSaveBtn" class="magical-submit-btn" style="padding: 10px;" onclick="saveCoverImage()">حفظ الغلاف</button>
-                            <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">صورة خاصة بمتجرك وحده، تُضغط لأعلى حد وتُرفع إلى Storage، ويظهر رابطها فقط في سجل المحل. عند غيابها يظهر للزبون أول منتج مصوَّر.</div>
-                        </div>
-                    <!-- [PANEL-FIX] بطاقة حالة المحل وساعات العمل — كما كانت في القسم القديم -->
                         <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
                             <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🏪 حالة <span id="shopStateName">المحل</span> وساعات العمل</div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
@@ -953,44 +950,38 @@
                                 <span class="fw-bold" style="font-size: 0.8rem;">إلى</span>
                                 <input type="time" id="shopTo" class="custom-input shadow-sm" style="flex: 1;">
                             </div>
-                            <button type="button" id="shopHoursBtn" class="magical-submit-btn" style="padding: 10px;" onclick="saveShopHours()">حفظ ساعات العمل</button>
+                            <button type="button" class="magical-submit-btn" style="padding: 10px;" onclick="saveShopHours()">حفظ ساعات العمل</button>
                             <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">عند إغلاق المحل أو خارج الساعات: الزبون يعرف أن المطعم مغلق ولا يُقبل أي طلب. ترك الساعات فارغة = بلا قيد زمني. الساعات بتوقيت <span id="shopTzArea">الحويجة</span>.</div>
-                        </div>
-                        <!-- [PANEL-FIX] بطاقة أسعار التوصيل لمناطق المحل — كما كانت -->
-                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
-                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">💰 أسعار التوصيل لمناطقك</div>
-                            <div id="feeRows"><div class="text-muted fw-bold mb-2" style="font-size: 0.78rem;">جارٍ التحميل…</div></div>
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <input type="text" id="feeAreaName" class="custom-input shadow-sm" style="flex: 1.4;" placeholder="اسم المنطقة">
-                                <input type="number" id="feeAreaPrice" class="custom-input shadow-sm" style="flex: 1;" placeholder="الأجور (د.ع)" min="0">
-                                <button type="button" id="feeAddBtn" class="prod-act edit" style="padding: 10px 14px; font-size: 0.8rem;" onclick="addFeeArea()">➕ إضافة</button>
+                            <hr style="border-color: rgba(0,0,0,0.08); margin: 12px 0;">
+                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🖼️ صورة غلاف المحل</div>
+                            <img id="coverPreview" style="display:none; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:14px; border:1px solid rgba(0,0,0,0.06); margin-bottom:8px;" alt="">
+                            <div id="coverEmpty" class="text-muted fw-bold mb-2" style="font-size: 0.75rem; background: rgba(15,23,42,0.04); border-radius: 12px; padding: 14px; text-align: center;">لا توجد صورة غلاف بعد — تظهر للزبون حالياً صورة أول منتج</div>
+                            <div class="d-flex align-items-center gap-2">
+                                <label class="prod-act edit" style="padding: 10px 14px; font-size: 0.8rem; position: relative; overflow: hidden; cursor: pointer; display: inline-block; margin: 0;">📷 رفع / تغيير الغلاف<input type="file" id="coverPhoto" accept="image/*" onchange="processCoverImage(this)" style="position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;"></label>
+                                <button type="button" id="coverRemoveBtn" class="prod-act del" style="display:none; padding: 10px 14px; font-size: 0.8rem;" onclick="removeCoverImage()">إزالة الغلاف</button>
                             </div>
-                            <div class="text-muted fw-bold" style="font-size: 0.7rem;">هذه قائمتك الخاصة وتُقدَّم دائماً: الزبون يدفع حسب منطقته، ومنطقة غير موجودة هنا = لا توصيل لها. أي إضافة أو حذف يُحفظ فوراً وينطبق على الطلبات الجديدة.</div>
+                            <div id="coverStatus" class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">الغلاف صورة مستقلة خاصة بمحلك — تظهر ببطاقته وبرأس صفحته عند الزبون، ولا علاقة لها بصور منتجاتك.</div>
                         </div>
-                        <!-- [V40-REMOVE-LOCATION] لا بطاقة موقع في «منتجاتي» إطلاقاً — الموقع ثابت من التسجيل الأول، بلا بطاقة وبلا زر GPS وبلا إحداثيات ظاهرة. -->
-                        <div class="p-3 mb-3" style="background: rgba(255,255,255,0.65); border-radius: 18px;">
-                            <div class="fw-black mb-2" id="prodFormTitle" style="font-size: 0.95rem;">إضافة منتج</div>
-                            <div class="row g-2">
-                                <div class="col-7"><input type="text" id="prodName" class="custom-input py-2" placeholder="اسم المادة — مثال: سكر" autocomplete="off"></div>
-                                <div class="col-5"><input type="number" id="prodPrice" class="custom-input py-2" placeholder="السعر (د.ع)" autocomplete="off"></div>
-                                <div class="col-7" id="prodSecWrap" style="display:none;">
-                                    <select id="prodSec" class="custom-input py-2"></select>
-                                </div>
+                        <!-- [V40-LITERAL] بلا بطاقة أسعار توصيل وبلا بطاقة موقع داخل «منتجاتي» — كما في d3e3baaf حرفياً. -->
+                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
+                            <div class="fw-black mb-2" id="prodFormTitle" style="font-size: 0.95rem; color: var(--primary-blue-dark);">إضافة منتج</div>
+                            <input type="text" id="prodName" class="custom-input w-100 mb-2 shadow-sm" placeholder="اسم المنتج">
+                            <input type="number" id="prodPrice" class="custom-input w-100 mb-2 shadow-sm" placeholder="سعر المنتج (د.ع)" min="0">
+                            <div class="row g-2" id="prodSecWrap" style="display:none;">
+                                <div class="col-7"><select id="prodSec" class="custom-input py-2"></select></div>
                                 <div class="col-5" id="prodSecNewWrap" style="display:none;"><input type="text" id="prodSecNew" class="custom-input py-2" placeholder="أو تصنيف جديد" autocomplete="off"></div>
                             </div>
-                            <div class="d-flex align-items-center gap-2 mt-2">
-                                <input type="file" id="prodPhoto" accept="image/*" class="d-none" onchange="processProductImage(this)">
-                                <label for="prodPhoto" class="btn btn-sm fw-bold" style="background: rgba(15,23,42,0.06); border-radius: 12px; cursor: pointer;">📷 صورة المنتج</label>
-                                <img id="prodPhotoPreview" style="display:none; width:44px; height:44px; object-fit:cover; border-radius:10px;" alt="">
-                                <span id="prodPhotoName" class="small text-muted fw-bold">لا توجد صورة بعد</span>
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <label class="prod-act edit" style="padding: 10px 14px; font-size: 0.8rem; position: relative; overflow: hidden; cursor: pointer; display: inline-block; margin: 0;">📷 صورة المنتج<input type="file" id="prodPhoto" accept="image/*" onchange="processProductImage(this)" style="position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;"></label>
+                                <img id="prodPhotoPreview" class="prod-photo-preview" style="display:none" alt="">
+                                <span id="prodPhotoName" class="text-muted fw-bold" style="font-size: 0.72rem;">لا توجد صورة بعد</span>
                             </div>
-                            <div class="d-flex gap-2 mt-3">
-                                <button type="button" id="prodSaveBtn" class="btn fw-bold flex-grow-1" style="background: var(--primary-blue); color:#fff; border-radius: 14px;" onclick="saveProduct()">حفظ المنتج</button>
-                                <button type="button" id="prodCancelEdit" class="btn fw-bold" style="display:none; background: rgba(15,23,42,0.06); border-radius: 14px;" onclick="resetProductForm()">إلغاء التعديل</button>
-                            </div>
+                            <button type="button" id="prodSaveBtn" class="magical-submit-btn" style="padding: 12px;" onclick="saveProduct()">حفظ المنتج</button>
+                            <button type="button" id="prodCancelEdit" class="prod-act del w-100 mt-2" style="display:none; padding: 10px;" onclick="resetProductForm()">إلغاء التعديل</button>
                         </div>
-                        <input type="text" id="prodSearch" class="custom-input shadow-sm mb-2" style="border-radius: 14px; background: white;" placeholder="بحث في منتجاتي (كل التصنيفات)..." oninput="renderProducts()">
-                        <div id="productsList"></div>
+                        <div id="productsList">
+                            <div class="text-center text-muted fw-bold py-4 small" style="font-size: 0.8rem; background: rgba(255,255,255,0.4); border-radius: 20px;">لا توجد منتجات بعد — أضف أول منتج من النموذج فوق.</div>
+                        </div>
                     </div>
                 </div>
 
@@ -3819,12 +3810,15 @@
     }
     function __shopFem(n) { return /(مرطبات|مشويات|حلويات|مأكولات)/.test(n) || /ة$/.test(String(n).trim()) || /ات$/.test(String(n).trim()); }
     /* [V40-COVER] رسم بطاقة الغلاف من __shopProfile.coverUrl (كاش أو خادم) */
+    /* [V40-LITERAL] رسم الغلاف داخل بطاقة الحالة/الساعات — معرّفات d3e3baaf حرفياً (coverPreview/coverEmpty/coverRemoveBtn). */
     function __renderCover() {
-        const img = document.getElementById('shopCoverImg');
-        const txt = document.getElementById('shopCoverTxt');
+        const img = document.getElementById('coverPreview');
+        const empty = document.getElementById('coverEmpty');
+        const rm = document.getElementById('coverRemoveBtn');
         const url = String((__shopProfile && __shopProfile.coverUrl) || '');
         if (img) { if (url) { img.src = url; img.style.display = ''; } else img.style.display = 'none'; }
-        if (txt) txt.textContent = url ? '✅ الغلاف الحالي معروض للزبون.' : 'لا غلاف بعد — سيظهر للزبون أول منتج مصوَّر.';
+        if (empty) empty.style.display = url ? 'none' : '';
+        if (rm) rm.style.display = url ? '' : 'none';
     }
     function __renderShopState() {
         __renderCover();
@@ -3902,13 +3896,16 @@
     /* [V40-REMOVE-LOCATION] حُذفت دالة تحديد الموقع نهائياً — لا GPS من اللوحة، الموقع ثابت من التسجيل الأول. */
     /* [V40-COVER] رفع غلاف جديد: نفس ضغط صور المنتجات (أطول ضلع 600px،
        JPEG ‏0.72→0.50‏، هدف ≤35KB، 4 جولات) — Storage فقط، والرابط وحده في السجل. */
+    /* [V40-LITERAL] رفع الغلاف عند الاختيار مباشرة كما في d3e3baaf — لكن عبر المسار الحي الحالي:
+       نفس ضغط صور المنتجات (600px، JPEG ‏0.72→0.50‏، هدف ≤35KB) إلى Storage في covers/{phone}/cover.jpg،
+       ثم حفظ الرابط وحده عبر GAS v121 (RES_SHOP_STATE_SAVE coverUrl). بلا زر «حفظ الغلاف» منفصل. */
     let __coverPhotoBlob = null;
     window.processCoverImage = async function (input) {
         const file = input.files && input.files[0];
-        const nameEl = document.getElementById('shopCoverName');
         if (!file) return;
+        if (!__prodPhone()) { input.value = ''; return alert('سجّل الدخول أولاً.'); }
         try {
-            nameEl.textContent = 'جارٍ ضغط الصورة…';
+            window.showLoading(true);
             let bmp = null;
             if (window.createImageBitmap) { try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = null; } }
             let w, h, draw;
@@ -3938,43 +3935,31 @@
             if (bmp && bmp.close) bmp.close();
             if (!blob) throw new Error('compress failed');
             __coverPhotoBlob = blob;
-            const prev = document.getElementById('shopCoverImg');
-            prev.src = URL.createObjectURL(blob); prev.style.display = '';
-            nameEl.textContent = file.name + ' — بعد الضغط ' + Math.max(1, Math.round(blob.size / 1024)) + 'KB';
-        } catch (e) {
-            nameEl.textContent = 'تعذّرت قراءة هذه الصورة — جرّب صورة أخرى';
-        }
-    };
-    window.saveCoverImage = async function () {
-        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
-        if (!__coverPhotoBlob) return alert('اختر صورة غلاف أولاً.');
-        const btn = document.getElementById('shopCoverSaveBtn');
-        if (btn) btn.disabled = true;
-        try {
-            window.showLoading(true);
+            const prev = document.getElementById('coverPreview');
+            if (prev) { prev.src = URL.createObjectURL(blob); prev.style.display = ''; }
+            const empty = document.getElementById('coverEmpty');
+            if (empty) empty.style.display = 'none';
             const path = 'covers/' + __prodPhone() + '/cover.jpg';
             const r = storageRef(storage, path);
             await uploadBytes(r, __coverPhotoBlob, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000,immutable' });
             const url = await getDownloadURL(r);
-            window.showLoading(false);
             __coverPhotoBlob = null;
-            document.getElementById('shopCoverPhoto').value = '';
-            document.getElementById('shopCoverName').textContent = 'لا توجد صورة بعد';
+            input.value = '';
+            window.showLoading(false);
             await __shopSaveState({ coverUrl: url }, 'تم حفظ صورة الغلاف ✅');
         } catch (e) {
             window.showLoading(false);
+            input.value = '';
             alert('تعذّر حفظ الغلاف — تحقق من الاتصال وحاول مجدداً.');
-        } finally { if (btn) btn.disabled = false; }
+        }
     };
-    /* [V40-COVER] زر تحت المنتج: اجعل صورة هذا المنتج غلافاً للمتجر */
-    window.setProductAsCover = async function (id) {
-        const p = __prodCache[id] || {};
-        if (!p.imgUrl) return alert('هذا المنتج بلا صورة.');
-        if (String(__shopProfile.coverUrl || '') === String(p.imgUrl)) return alert('هذه الصورة هي غلاف المتجر الحالي.');
-        if (!confirm('اجعل صورة «' + (p.name || '') + '» غلافاً لمتجرك؟')) return;
-        await __shopSaveState({ coverUrl: p.imgUrl }, 'تم تعيين الغلاف ✅');
+    /* [V40-LITERAL] إزالة الغلاف — كما في d3e3baaf: يمسح coverUrl من السجل عبر GAS v121، ويحذف ملف Storage بأفضل جهد. */
+    window.removeCoverImage = async function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        if (!confirm('إزالة صورة الغلاف؟ سيظهر للزبون أول منتج مصوَّر.')) return;
+        try { await deleteObject(storageRef(storage, 'covers/' + __prodPhone() + '/cover.jpg')); } catch (e) { /* ملف غائب أصلاً — لا بأس */ }
+        await __shopSaveState({ coverUrl: '' }, 'تمت إزالة الغلاف');
     };
-
     async function __saveFees(next) {
         if (__shopBusy) return;
         __shopBusy = true;
@@ -4006,6 +3991,18 @@
     };
 
     window.openProductsTab = async function () {
+        /* [V40-LITERAL] إظهار التبويب وتمييز زره — كما في d3e3baaf حرفياً (كان داخل openProductsTab نفسها). */
+        (function () {
+            const tL = document.getElementById('tabLiveOrders');
+            const tA = document.getElementById('tabTodayArchive');
+            const tP = document.getElementById('tabProducts');
+            if (tL) { tL.style.background = 'transparent'; tL.style.border = '1px solid transparent'; tL.classList.remove('active'); }
+            if (tA) { tA.style.background = 'transparent'; tA.style.border = '1px solid transparent'; }
+            if (tP) { tP.style.background = 'rgba(255,255,255,0.8)'; tP.style.border = '1px solid rgba(0,0,0,0.05)'; }
+            document.getElementById('activeOrdersList').classList.add('hidden-section');
+            document.getElementById('todayArchiveList').classList.add('hidden-section');
+            document.getElementById('productsPanel').classList.remove('hidden-section');
+        })();
         if (!__prodPhone()) {
             document.getElementById('productsList').innerHTML = '<div class="text-center text-muted fw-bold py-4 small">سجّل الدخول أولاً لعرض منتجاتك.</div>';
             return;
@@ -4032,7 +4029,8 @@
     window.renderProducts = function () {
         const list = document.getElementById('productsList');
         if (!list) return;
-        const q = (document.getElementById('prodSearch').value || '').trim();
+        const qEl = document.getElementById('prodSearch');
+        const q = qEl ? (qEl.value || '').trim() : '';
         const ids = Object.keys(__prodCache)
             .filter(id => !q || String((__prodCache[id] || {}).name || '').includes(q))  // البحث يشمل كل التصنيفات
             .sort((a, b) => String((__prodCache[a] || {}).name || '').localeCompare(String((__prodCache[b] || {}).name || ''), 'ar'));
@@ -4051,26 +4049,19 @@
             '<div class="fw-black mt-3 mb-1" style="font-size:0.9rem;">' + __prodEsc(sec) + ' <span class="text-muted small">(' + groups[sec].length + ')</span></div>' +
             groups[sec].map(id => {
                 const p = __prodCache[id] || {};
-                const thumb = p.imgUrl
-                    ? '<img src="' + __prodEsc(p.imgUrl) + '" style="width:48px;height:48px;object-fit:cover;border-radius:10px;" alt="">'
-                    : '<div style="width:48px;height:48px;border-radius:10px;background:rgba(15,23,42,0.06);display:flex;align-items:center;justify-content:center;">🖼️</div>';
+                const __thumbSrc = p.imgUrl || "";
+                const thumb = __thumbSrc
+                    ? '<img class="prod-thumb" src="' + __prodEsc(__thumbSrc) + '" alt="">'
+                    : '<div class="prod-thumb prod-thumb-empty">🖼️</div>';
                 const avOff = p.available === false;
-                const isCover = p.imgUrl && String(__shopProfile.coverUrl || '') === String(p.imgUrl);
-                /* [V40-COVER] زر الغلاف تحت المنتج وصورته وسعره — كما كان في V40 */
-                const coverBtn = p.imgUrl
-                    ? (isCover
-                        ? '<button type="button" class="btn btn-sm fw-bold w-100" disabled style="border-radius:10px;background:#dcfce7;color:#15803d;">✅ غلاف المتجر الحالي</button>'
-                        : '<button type="button" class="btn btn-sm fw-bold w-100" style="border-radius:10px;background:rgba(15,23,42,0.06);" onclick="setProductAsCover(\'' + id + '\')">🖼️ اجعلها غلاف المتجر</button>')
-                    : '';
-                return '<div class="p-2 mb-1" style="background:rgba(255,255,255,0.65);border-radius:14px;">' +
-                    '<div class="d-flex align-items-center gap-2">' + thumb +
-                    '<div class="flex-grow-1" style="min-width:0;' + (avOff ? 'opacity:0.5;' : '') + '"><div class="fw-bold" style="font-size:0.9rem;">' + __prodEsc(p.name || '') +
-                    (avOff ? ' <span style="color:#dc2626;font-size:0.7rem;">(مغلق)</span>' : '') + '</div>' +
-                    '<div class="small text-muted fw-bold">' + Number(p.price || 0).toLocaleString('ar-IQ') + ' د.ع</div></div>' +
-                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;' + (avOff ? 'background:#fee2e2;color:#b91c1c;' : 'background:#dcfce7;color:#15803d;') + '" onclick="toggleProductAvail(\'' + id + '\')">' + (avOff ? '🔴 مغلق' : '🟢 متاح') + '</button>' +
-                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:rgba(15,23,42,0.06);" onclick="editProduct(\'' + id + '\')">تعديل</button>' +
-                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:#fee2e2;color:#b91c1c;" onclick="deleteProduct(\'' + id + '\')">حذف</button></div>' +
-                    (coverBtn ? '<div class="mt-2">' + coverBtn + '</div>' : '') + '</div>';
+                return '<div class="prod-row">' + thumb +
+                    '<div class="prod-info"' + (avOff ? ' style="opacity: 0.5;"' : '') + '><div class="prod-name">' + __prodEsc(p.name || '') +
+                    (avOff ? ' <span style="color: #dc2626; font-size: 0.7rem;">(مغلق)</span>' : '') + '</div>' +
+                    '<div class="prod-price">' + Number(p.price || 0).toLocaleString('ar-IQ') + ' د.ع</div></div>' +
+                    '<button type="button" class="prod-act" style="' + (avOff ? 'background: #fee2e2; color: #b91c1c;' : 'background: #dcfce7; color: #15803d;') + '" onclick="toggleProductAvail(\'' + id + '\')">' + (avOff ? '🔴 مغلق' : '🟢 متاح') + '</button>' +
+                    '<button type="button" class="prod-act edit" onclick="editProduct(\'' + id + '\')">تعديل</button>' +
+                    '<button type="button" class="prod-act del" onclick="deleteProduct(\'' + id + '\')">حذف</button>' +
+                    '</div>';
             }).join('')
         ).join('');
     };
