@@ -927,7 +927,20 @@
 
                     <!-- [PRODUCTS-RESTORE] قسم منتجاتي: اسم المادة + تصنيف + صورة مضغوطة إلى Storage -->
                     <div id="productsPanel" class="hidden-section">
-                        <!-- [PANEL-FIX] بطاقة حالة المحل وساعات العمل — كما كانت في القسم القديم -->
+                        <!-- [V40-COVER] بطاقة صورة غلاف المتجر — أُعيدت كما كانت في V40 -->
+                        <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
+                            <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🖼️ صورة غلاف المتجر</div>
+                            <img id="shopCoverImg" style="display:none; width:100%; max-height:180px; object-fit:cover; border-radius:14px; margin-bottom:8px;" alt="غلاف المتجر">
+                            <div class="fw-bold mb-2" style="font-size: 0.82rem;" id="shopCoverTxt">لا غلاف بعد — سيظهر للزبون أول منتج مصوَّر.</div>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <input type="file" id="shopCoverPhoto" accept="image/*" class="d-none" onchange="processCoverImage(this)">
+                                <label for="shopCoverPhoto" class="btn btn-sm fw-bold" style="background: rgba(15,23,42,0.06); border-radius: 12px; cursor: pointer;">📷 رفع صورة غلاف</label>
+                                <span id="shopCoverName" class="small text-muted fw-bold">لا توجد صورة بعد</span>
+                            </div>
+                            <button type="button" id="shopCoverSaveBtn" class="magical-submit-btn" style="padding: 10px;" onclick="saveCoverImage()">حفظ الغلاف</button>
+                            <div class="text-muted fw-bold mt-2" style="font-size: 0.7rem;">صورة خاصة بمتجرك وحده، تُضغط لأعلى حد وتُرفع إلى Storage، ويظهر رابطها فقط في سجل المحل. عند غيابها يظهر للزبون أول منتج مصوَّر.</div>
+                        </div>
+                    <!-- [PANEL-FIX] بطاقة حالة المحل وساعات العمل — كما كانت في القسم القديم -->
                         <div style="background: rgba(255,255,255,0.55); border-radius: 20px; padding: 14px; margin-bottom: 12px;">
                             <div class="fw-black mb-2" style="font-size: 0.95rem; color: var(--primary-blue-dark);">🏪 حالة <span id="shopStateName">المحل</span> وساعات العمل</div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
@@ -3794,7 +3807,7 @@
        delivery_areas. جلب واحد عند أول فتح للتبويب في الجلسة،
        وكاش localStorage للرسم الفوري — قانون الكاش محترم.
        ════════════════════════════════════════════════════════════ */
-    let __shopProfile = {};      // {open,from,to,lat,lng}
+    let __shopProfile = {};      // {open,from,to,lat,lng,coverUrl} — [V40-COVER] coverUrl غلاف المتجر
     let __shopReg = { name: '', area: '', lat: null, lng: null };
     let __fees = {}, __feesOwn = false, __shopLoaded = false, __shopBusy = false;
     function __shopCacheKey() { return 'pro_res_shop_v1_' + __prodPhone(); }
@@ -3811,7 +3824,16 @@
         } catch (e) {}
     }
     function __shopFem(n) { return /(مرطبات|مشويات|حلويات|مأكولات)/.test(n) || /ة$/.test(String(n).trim()) || /ات$/.test(String(n).trim()); }
+    /* [V40-COVER] رسم بطاقة الغلاف من __shopProfile.coverUrl (كاش أو خادم) */
+    function __renderCover() {
+        const img = document.getElementById('shopCoverImg');
+        const txt = document.getElementById('shopCoverTxt');
+        const url = String((__shopProfile && __shopProfile.coverUrl) || '');
+        if (img) { if (url) { img.src = url; img.style.display = ''; } else img.style.display = 'none'; }
+        if (txt) txt.textContent = url ? '✅ الغلاف الحالي معروض للزبون.' : 'لا غلاف بعد — سيظهر للزبون أول منتج مصوَّر.';
+    }
     function __renderShopState() {
+        __renderCover();
         const name = __shopReg.name || __shopProfile.name || 'المحل';
         const open = __shopProfile.open !== false;
         const fem = __shopFem(name);
@@ -3871,7 +3893,8 @@
             const d = await __resGas('RES_SHOP_STATE_SAVE', fields);
             if (d && d.success) {
                 __shopProfile = d.profile || __shopProfile;
-                __shopCacheSave(); __renderShopState();
+                __shopCacheSave(); __renderShopState(); __renderCover();
+                if (typeof window.renderProducts === 'function') window.renderProducts();
                 if (okMsg) alert(okMsg);
             } else alert('تعذّر الحفظ: ' + ((d && d.msg) || 'حاول مجدداً'));
         } catch (e) { alert('تعذّر الحفظ — تحقق من الاتصال.'); }
@@ -3895,6 +3918,81 @@
         }, function () { alert('تعذّر تحديد الموقع — فعّل GPS واسمح بالوصول.'); },
         { enableHighAccuracy: true, timeout: 15000 });
     };
+    /* [V40-COVER] رفع غلاف جديد: نفس ضغط صور المنتجات (أطول ضلع 600px،
+       JPEG ‏0.72→0.50‏، هدف ≤35KB، 4 جولات) — Storage فقط، والرابط وحده في السجل. */
+    let __coverPhotoBlob = null;
+    window.processCoverImage = async function (input) {
+        const file = input.files && input.files[0];
+        const nameEl = document.getElementById('shopCoverName');
+        if (!file) return;
+        try {
+            nameEl.textContent = 'جارٍ ضغط الصورة…';
+            let bmp = null;
+            if (window.createImageBitmap) { try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = null; } }
+            let w, h, draw;
+            if (bmp) { w = bmp.width; h = bmp.height; draw = bmp; }
+            else {
+                const url = URL.createObjectURL(file);
+                draw = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+                w = draw.naturalWidth; h = draw.naturalHeight;
+            }
+            if (!w || !h) throw new Error('compress failed');
+            let scale = Math.min(1, 600 / Math.max(w, h));
+            let blob = null;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = cw; canvas.height = ch;
+                canvas.getContext('2d').drawImage(draw, 0, 0, cw, ch);
+                let q = 0.72;
+                blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
+                while (blob && blob.size > 35 * 1024 && q > 0.50) {
+                    q -= 0.08;
+                    blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
+                }
+                if (blob && blob.size <= 35 * 1024) break;
+                scale *= 0.8;
+            }
+            if (bmp && bmp.close) bmp.close();
+            if (!blob) throw new Error('compress failed');
+            __coverPhotoBlob = blob;
+            const prev = document.getElementById('shopCoverImg');
+            prev.src = URL.createObjectURL(blob); prev.style.display = '';
+            nameEl.textContent = file.name + ' — بعد الضغط ' + Math.max(1, Math.round(blob.size / 1024)) + 'KB';
+        } catch (e) {
+            nameEl.textContent = 'تعذّرت قراءة هذه الصورة — جرّب صورة أخرى';
+        }
+    };
+    window.saveCoverImage = async function () {
+        if (!__prodPhone()) return alert('سجّل الدخول أولاً.');
+        if (!__coverPhotoBlob) return alert('اختر صورة غلاف أولاً.');
+        const btn = document.getElementById('shopCoverSaveBtn');
+        if (btn) btn.disabled = true;
+        try {
+            window.showLoading(true);
+            const path = 'covers/' + __prodPhone() + '/cover.jpg';
+            const r = storageRef(storage, path);
+            await uploadBytes(r, __coverPhotoBlob, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000,immutable' });
+            const url = await getDownloadURL(r);
+            window.showLoading(false);
+            __coverPhotoBlob = null;
+            document.getElementById('shopCoverPhoto').value = '';
+            document.getElementById('shopCoverName').textContent = 'لا توجد صورة بعد';
+            await __shopSaveState({ coverUrl: url }, 'تم حفظ صورة الغلاف ✅');
+        } catch (e) {
+            window.showLoading(false);
+            alert('تعذّر حفظ الغلاف — تحقق من الاتصال وحاول مجدداً.');
+        } finally { if (btn) btn.disabled = false; }
+    };
+    /* [V40-COVER] زر تحت المنتج: اجعل صورة هذا المنتج غلافاً للمتجر */
+    window.setProductAsCover = async function (id) {
+        const p = __prodCache[id] || {};
+        if (!p.imgUrl) return alert('هذا المنتج بلا صورة.');
+        if (String(__shopProfile.coverUrl || '') === String(p.imgUrl)) return alert('هذه الصورة هي غلاف المتجر الحالي.');
+        if (!confirm('اجعل صورة «' + (p.name || '') + '» غلافاً لمتجرك؟')) return;
+        await __shopSaveState({ coverUrl: p.imgUrl }, 'تم تعيين الغلاف ✅');
+    };
+
     async function __saveFees(next) {
         if (__shopBusy) return;
         __shopBusy = true;
@@ -3975,13 +4073,22 @@
                     ? '<img src="' + __prodEsc(p.imgUrl) + '" style="width:48px;height:48px;object-fit:cover;border-radius:10px;" alt="">'
                     : '<div style="width:48px;height:48px;border-radius:10px;background:rgba(15,23,42,0.06);display:flex;align-items:center;justify-content:center;">🖼️</div>';
                 const avOff = p.available === false;
-                return '<div class="d-flex align-items-center gap-2 p-2 mb-1" style="background:rgba(255,255,255,0.65);border-radius:14px;">' + thumb +
+                const isCover = p.imgUrl && String(__shopProfile.coverUrl || '') === String(p.imgUrl);
+                /* [V40-COVER] زر الغلاف تحت المنتج وصورته وسعره — كما كان في V40 */
+                const coverBtn = p.imgUrl
+                    ? (isCover
+                        ? '<button type="button" class="btn btn-sm fw-bold w-100" disabled style="border-radius:10px;background:#dcfce7;color:#15803d;">✅ غلاف المتجر الحالي</button>'
+                        : '<button type="button" class="btn btn-sm fw-bold w-100" style="border-radius:10px;background:rgba(15,23,42,0.06);" onclick="setProductAsCover(\'' + id + '\')">🖼️ اجعلها غلاف المتجر</button>')
+                    : '';
+                return '<div class="p-2 mb-1" style="background:rgba(255,255,255,0.65);border-radius:14px;">' +
+                    '<div class="d-flex align-items-center gap-2">' + thumb +
                     '<div class="flex-grow-1" style="min-width:0;' + (avOff ? 'opacity:0.5;' : '') + '"><div class="fw-bold" style="font-size:0.9rem;">' + __prodEsc(p.name || '') +
                     (avOff ? ' <span style="color:#dc2626;font-size:0.7rem;">(مغلق)</span>' : '') + '</div>' +
                     '<div class="small text-muted fw-bold">' + Number(p.price || 0).toLocaleString('ar-IQ') + ' د.ع</div></div>' +
                     '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;' + (avOff ? 'background:#fee2e2;color:#b91c1c;' : 'background:#dcfce7;color:#15803d;') + '" onclick="toggleProductAvail(\'' + id + '\')">' + (avOff ? '🔴 مغلق' : '🟢 متاح') + '</button>' +
                     '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:rgba(15,23,42,0.06);" onclick="editProduct(\'' + id + '\')">تعديل</button>' +
-                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:#fee2e2;color:#b91c1c;" onclick="deleteProduct(\'' + id + '\')">حذف</button></div>';
+                    '<button type="button" class="btn btn-sm fw-bold" style="border-radius:10px;background:#fee2e2;color:#b91c1c;" onclick="deleteProduct(\'' + id + '\')">حذف</button></div>' +
+                    (coverBtn ? '<div class="mt-2">' + coverBtn + '</div>' : '') + '</div>';
             }).join('')
         ).join('');
     };
