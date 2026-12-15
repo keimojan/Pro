@@ -1441,9 +1441,12 @@
         if (__resFeed.started) return;
         __resFeed.started = true;
         /* منطق واحد: فحص النسخ وحده يقود الجلب. عند تعثّره تبقى
-           اللوحة على كاشها ويُعاد الفحص في النبضة التالية (٣٠ث). */
+           اللوحة على كاشها ويُعاد الفحص في النبضة التالية (٥ث).
+           [إصلاح اللوحة الحية] ٣٠ث كانت تجعل الوصول والإلغاء يظهران
+           متأخرين؛ الفحص خفيف (Cloud Function panelSync) ولا يمس
+           حصّة GAS. */
         __resSync();
-        setInterval(function () { __resSync(); }, 30000);
+        setInterval(function () { __resSync(); }, 5000);
     }
     function onValue(target, cb, errCb) {
         const path = (target && target.__path) || '';
@@ -2914,9 +2917,7 @@
     //   الملغى بأرشيف الفجر كـ"ملغى" ويبقى قابلاً للتدقيق.
     window.cancelOrderGrace = async function(orderId) {
         if (!confirm("تأكيد الإلغاء؟")) return;
-        const card = document.getElementById(`order-${orderId}`);
-        if (card) { card.style.opacity = '0'; setTimeout(() => card.style.display = 'none', 300); }
-        actionBlacklist.push(String(orderId)); setTimeout(() => { actionBlacklist = actionBlacklist.filter(id => id !== String(orderId)); }, BLACKLIST_TTL_MS);
+
         
         await requireCloudAuth();
         /* [V40] قياس في الظلّ: يُقيّم السيرفر الأمر ويُسجّل حكمه ولا يكتب
@@ -2930,14 +2931,22 @@
               .catch(() => {});
         } catch (e) {}
 
-        update(ref(db, `active_orders/${orderId}`), {
-            status: 'deleted',
-            last_update: new Date().toISOString(),
-            cancelled_by: 'restaurant'
-        }).catch(() => {
-            if (card) { card.style.opacity = '1'; card.style.display = ''; } actionBlacklist = actionBlacklist.filter(id => id !== String(orderId));
-            alert("تعذّر الإلغاء — قد يكون الكابتن استلم الطلب بالفعل.");
-        });
+        /* [إصلاح اللوحة الحية] لا إخفاء قبل حكم الخادم: الإخفاء المبكر
+           كان يخفي البطاقة حتى عند رفض الحارس (استلمها كابتن)، فتبقى
+           مخفية حتى ١٥ ثانية رغم بقاء الطلب. */
+        try {
+            await update(ref(db, `active_orders/${orderId}`), {
+                status: 'deleted',
+                last_update: new Date().toISOString(),
+                cancelled_by: 'restaurant'
+            });
+        } catch (err) {
+            alert((err && err.message) || "تعذّر الإلغاء — قد يكون الكابتن استلم الطلب بالفعل.");
+            return;
+        }
+        const card = document.getElementById(`order-${orderId}`);
+        if (card) { card.style.opacity = '0'; setTimeout(() => card.style.display = 'none', 300); }
+        actionBlacklist.push(String(orderId)); setTimeout(() => { actionBlacklist = actionBlacklist.filter(id => id !== String(orderId)); }, BLACKLIST_TTL_MS);
     };
 
     window.markOrderReady = async function(orderId, btn) {
@@ -2956,7 +2965,9 @@
 
             const orderTime   = new Date(orderDateStr).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
             const hasDriver   = driverPhone && !["pending_driver","manual_pending","system_routing"].includes(driverPhone);
-            const isCancelable= !["picked_up","في الطريق"].includes(status);
+            /* [إصلاح اللوحة الحية] لا زر إلغاء متى ما استلم كابتن الطلب:
+               الحارس الخادمي يرفضه أصلاً، فلا يُعرض الزر. */
+            const isCancelable= !hasDriver && !["picked_up","في الطريق"].includes(status);
 
             let driverName = 'يبحث عن كابتن...'; let step = 1, fillWidth = "0%";
             if (hasDriver) {
