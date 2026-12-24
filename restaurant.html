@@ -2831,7 +2831,7 @@
                     });
                 }
             } else {
-                newLiveOrders.push({ id: fbOrder.id, status: fbOrder.status, driverPhone: fbOrder.driverPhone || "system_routing", timestamp: fbOrder.timestamp, area: fbOrder.area, readyForPickup: fbOrder.ready_for_pickup || false, photoUrl: fbOrder.photoUrl });
+                newLiveOrders.push({ id: fbOrder.id, status: fbOrder.status, driverPhone: fbOrder.driverPhone || "system_routing", timestamp: fbOrder.timestamp, area: fbOrder.area, readyForPickup: fbOrder.ready_for_pickup || false, photoUrl: fbOrder.photoUrl, items: Array.isArray(fbOrder.items) ? fbOrder.items : [], items_total: parseFloat(fbOrder.items_total) || 0, price: parseFloat(fbOrder.price) || 0, details: fbOrder.details || "", is_sovereign: !!fbOrder.is_sovereign, assigned_at: fbOrder.assigned_at || null });
             }
         });
 
@@ -2960,7 +2960,7 @@
     function renderActiveOrdersUI() {
         let activeOrdersHtml = '';
         liveActiveOrders.forEach(o => {
-            const { status, id: orderId, area: orderArea, driverPhone, timestamp: orderDateStr, readyForPickup } = o;
+            const { status, id: orderId, area: orderArea, driverPhone, timestamp: orderDateStr, readyForPickup, items: rawItems, items_total: rawItemsTotal, is_sovereign: isSovereign } = o;
             if (actionBlacklist.includes(String(orderId))) return;
 
             const orderTime   = new Date(orderDateStr).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -2969,7 +2969,7 @@
                الحارس الخادمي يرفضه أصلاً، فلا يُعرض الزر. */
             const isCancelable= !hasDriver && !["picked_up","في الطريق"].includes(status);
 
-            let driverName = 'يبحث عن كابتن...'; let step = 1, fillWidth = "0%";
+            let driverName = isSovereign ? 'بانتظار قبول الكابتن' : 'يبحث عن كابتن...'; let step = 1, fillWidth = "0%";
             if (hasDriver) {
                 driverName = escapeHtml(driverDisplayName(driverPhone));
                 if (status === 'picked_up' || status === 'في الطريق') { step = 4; fillWidth = "100%"; }
@@ -2977,6 +2977,27 @@
                 else { step = 2; fillWidth = "33%"; }
             }
 
+            /* [إصلاح الأصناف] بطاقة الأصناف داخل البطاقة النشطة — تُعرض فقط
+               عند وجود أصناف؛ الطلب اليدوي بلا أصناف لا يرسم شيئاً.
+               المبلغ الكلي = مجموع الأصناف (items_total) بدون سعر التوصيل. */
+            const orderItems = Array.isArray(rawItems) ? rawItems : [];
+            let itemsTotal = parseFloat(rawItemsTotal) || 0;
+            if (!(itemsTotal > 0)) itemsTotal = orderItems.reduce((s, it) => s + (parseFloat(it && it.price) || 0), 0);
+            const itemsRowsHtml = orderItems.map(it => {
+                if (!it || typeof it !== 'object') return '';
+                const itName = escapeHtml(it.name || '');
+                const itSize = escapeHtml(it.size || '');
+                const itQty = parseInt(it.qty) || 1;
+                const itPrice = parseFloat(it.price) || 0;
+                if (!itName) return '';
+                return `<div class="d-flex justify-content-between align-items-center" style="padding: 3px 0;"><span class="fw-bold text-dark">${itName}${itSize ? ' — ' + itSize : ''} <span class="text-muted">× ${itQty}</span></span>${itPrice > 0 ? `<span class="fw-black" style="color: var(--accent);">${itPrice} د.ع</span>` : ''}</div>`;
+            }).join('');
+            const itemsBoxHtml = orderItems.length > 0 ? `
+                <div class="archive-details-box w-100 text-start" dir="rtl">
+                    <div class="d-flex align-items-center gap-1 mb-1" style="font-weight: 800; color: var(--primary-blue-dark); font-size: 0.8rem;"><i data-lucide="package" size="13"></i> الأصناف</div>
+                    ${itemsRowsHtml}
+                    ${itemsTotal > 0 ? `<div class="d-flex justify-content-between align-items-center pt-2 mt-1" style="border-top: 1px dashed rgba(15,23,42,0.15); font-weight: 900; color: var(--primary-blue-dark); font-size: 0.85rem;"><span>المبلغ الكلي</span><span>${itemsTotal} د.ع</span></div>` : ''}
+                </div>` : '';
             const showReadyBtn = hasDriver && (status === 'accepted' || status === 'heading' || status === 'arrived_at_res');
             const readyBtnHtml = showReadyBtn ? (readyForPickup ? `<span class="ready-pill"><i data-lucide="check-circle" size="10"></i> جاهز للاستلام</span>` : `<button class="btn-ready" onclick="markOrderReady('${sid(orderId)}', this)"><i data-lucide="package-check" size="14"></i> إبلاغ الكابتن بالجهوزية</button>`) : '';
 
@@ -3000,7 +3021,7 @@
                 <div class="order-details-row mt-2">
                     <div class="detail-item"><i data-lucide="map-pin" size="14" style="color: var(--accent);"></i> ${escapeHtml(orderArea || 'غير محددة')}</div>
                     <div class="detail-item"><i data-lucide="bike" size="14" style="color: var(--success);"></i> الكابتن: ${driverName}</div>
-                </div>
+                </div>${itemsBoxHtml}
                 <div class="progress-tracker mt-3">
                     <div class="progress-line"></div>
                     <div class="progress-line-fill" style="width: ${fillWidth};"></div>
